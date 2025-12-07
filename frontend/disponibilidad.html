@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Disponibilidad</title>
+    <style>
+        /* pagina fuera de funcion pq la implemente en grupos*/
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #f0f2f5;
+        }
+
+        .container {
+            background: #fff;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        button, a.button {
+            width: 100%;
+            padding: 12px;
+            background-color: #4CAF50;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: background 0.3s;
+            margin-bottom: 10px;
+        }
+
+        button:hover, a.button:hover {
+            background-color: #45a049;
+        }
+
+        pre {
+            background: #f8f8f8;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: left;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Registrar Disponibilidad</h1>
+        <form id="availabilityForm">
+            <input type="date" id="availDate" required><br>
+            <input type="number" id="startHour" placeholder="Hora inicio (0-23)" required min="0" max="23"><br>
+            <input type="number" id="endHour" placeholder="Hora fin (0-23)" required min="0" max="23"><br>
+            <button type="submit">Registrar</button>
+        </form>
+        <pre id="availList"></pre>
+        <a href="dashboard.html" class="button">Volver al Dashboard</a>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if(!user) window.location.href = 'login.html';
+        const userId = user._id;
+
+        document.getElementById('availabilityForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const date = document.getElementById('availDate').value;
+            const startHour = parseInt(document.getElementById('startHour').value);
+            const endHour = parseInt(document.getElementById('endHour').value);
+
+            // Validaciones
+            if(startHour < 0 || startHour > 23 || endHour < 0 || endHour > 23) {
+                alert('Las horas deben estar entre 0 y 23');
+                return;
+            }
+            if(endHour <= startHour) {
+                alert('La hora fin debe ser mayor a la hora inicio');
+                return;
+            }
+
+            try {
+                const res = await fetch('http://localhost:3000/api/availability/create', {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({userId, date, startHour, endHour})
+                });
+                const data = await res.json();
+                alert(JSON.stringify(data));
+                loadAvailability();
+            } catch(err) {
+                alert('Error de conexión con el servidor: ' + err.message);
+                console.error(err);
+            }
+        });
+
+        async function loadAvailability() {
+            try {
+                const res = await fetch(`http://localhost:3000/api/availability/${userId}`);
+                const data = await res.json();
+                document.getElementById('availList').textContent = JSON.stringify(data,null,2);
+            } catch(err) {
+                document.getElementById('availList').textContent = 'Error cargando disponibilidad';
+                console.error(err);
+            }
+        }
+
+        loadAvailability();
+    </script>
+</body>
+</html>

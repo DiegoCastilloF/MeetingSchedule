@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Gestión de Grupos</title>
+<style>
+/* Estilos generales */
+* { box-sizing: border-box; margin:0; padding:0; font-family: Arial, sans-serif; }
+body { display:flex; justify-content:center; align-items:flex-start; min-height:100vh; background:#f0f2f5; padding:50px 20px; }
+
+.container { background:#fff; padding:30px; border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,0.1); width:100%; max-width:600px; }
+h1 { text-align:center; margin-bottom:20px; color:#333; }
+h2 { margin-top:20px; margin-bottom:10px; color:#333; text-align:left; }
+
+form { display:flex; flex-direction:column; gap:10px; margin-bottom:20px; }
+input { padding:10px; border:1px solid #ccc; border-radius:8px; font-size:16px; }
+button, a.button { padding:12px; border:none; border-radius:8px; font-size:16px; cursor:pointer; color:white; background:#4CAF50; transition:0.3s; }
+button:hover, a.button:hover { background:#45a049; }
+
+.group-card { background:#fafafa; border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:15px; box-shadow: 0 3px 8px rgba(0,0,0,0.05); }
+.group-card h3 { margin-bottom:10px; color:#333; }
+.group-card button { margin-bottom:10px; }
+
+.group-card ul { list-style:none; padding-left:15px; margin-top:10px; }
+.group-card ul li { padding:5px 0; border-bottom:1px solid #eee; font-size:14px; color:#555; }
+
+a.button { display:block; text-align:center; margin-top:10px; background:#2196F3; }
+a.button:hover { background:#1976D2; }
+
+.availability-btn { background:#2196F3; margin-bottom:10px; }
+.availability-form { display:flex; flex-direction:row; gap:5px; margin-top:5px; }
+.availability-form input, .availability-form button { flex:1; padding:8px; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>Gestión de Grupos</h1>
+
+    <form id="createGroupForm">
+        <input type="text" id="groupName" placeholder="Nombre del grupo" required>
+        <input type="text" id="groupMembers" placeholder="IDs de miembros separados por coma">
+        <button type="submit">Crear Grupo</button>
+    </form>
+
+    <h2>Lista de Grupos</h2>
+    <div id="groupsList"></div>
+
+    <a href="dashboard.html" class="button">Volver al Dashboard</a>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const user = JSON.parse(localStorage.getItem('user'));
+    if(!user) window.location.href = 'login.html';
+
+    const createForm = document.getElementById('createGroupForm');
+    const groupsContainer = document.getElementById('groupsList');
+
+    if(user.role !== 'manager' && createForm) createForm.style.display = 'none';
+
+    if(createForm){
+        createForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            const name = document.getElementById('groupName').value;
+            const members = document.getElementById('groupMembers').value.split(',').map(x=>x.trim()).filter(x=>x);
+            try {
+                const res = await fetch('http://localhost:3000/api/groups/create', {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({ name, members, userId: user._id })
+                });
+                const data = await res.json();
+                alert(data.message || JSON.stringify(data));
+                loadGroups();
+            } catch(err) { alert('Error creando grupo: ' + err.message); }
+        });
+    }
+
+    async function deleteGroup(groupId) {
+        if(!confirm('¿Seguro que quieres eliminar este grupo?')) return;
+        try {
+            const res = await fetch(`http://localhost:3000/api/groups/${groupId}`, {
+                method: 'DELETE',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ userId: user._id })
+            });
+            const data = await res.json();
+            alert(data.message || JSON.stringify(data));
+            loadGroups();
+        } catch(err){ alert('Error eliminando grupo: ' + err.message); }
+    }
+
+    async function viewAvailability(groupId){
+        try {
+            const res = await fetch(`http://localhost:3000/api/groups/availability/group/${groupId}`);
+            const data = await res.json();
+            let msg = 'Disponibilidad de miembros:\n';
+            data.forEach(m=>{
+                if(m.slots.length === 0) msg += `${m.user.nombre}: Sin disponibilidad\n`;
+                else m.slots.forEach(s=> msg += `${m.user.nombre}: ${s.date} ${s.slots[0].start}-${s.slots[0].end}\n`);
+            });
+            alert(msg);
+        } catch(err){ alert('Error cargando disponibilidad: '+err.message); }
+    }
+
+    async function addAvailabilityMiniForm(card, groupId){
+        const formDiv = document.createElement('div');
+        formDiv.className = 'availability-form';
+
+        const dateInput = document.createElement('input'); dateInput.type='date'; dateInput.required=true;
+        const startInput = document.createElement('input'); startInput.type='time'; startInput.required=true;
+        const endInput = document.createElement('input'); endInput.type='time'; endInput.required=true;
+
+        const addBtn = document.createElement('button'); addBtn.type='button'; addBtn.textContent='Agregar';
+        addBtn.addEventListener('click', async ()=>{
+            const date=dateInput.value, start=startInput.value, end=endInput.value;
+            if(!date||!start||!end){ alert('Completa todos los campos'); return; }
+            try{
+                const res = await fetch('http://localhost:3000/api/groups/availability/set',{
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({ userId:user._id, date, slots:[{start,end}], group:groupId })
+                });
+                const data = await res.json();
+                alert(data.message||JSON.stringify(data));
+                loadGroups();
+            } catch(err){ alert('Error: '+err.message); }
+        });
+
+        //disponibilidad guardada
+        try {
+            const res = await fetch(`http://localhost:3000/api/groups/availability/group/${groupId}`);
+            const data = await res.json();
+            const userAvail = data.find(a => a.user._id === user._id);
+            if(userAvail && userAvail.slots.length > 0){
+                const slot = userAvail.slots[0];
+                dateInput.value = slot.date;
+                startInput.value = slot.slots[0].start;
+                endInput.value = slot.slots[0].end;
+            }
+        } catch(err){ console.log('No se pudo cargar disponibilidad existente:', err.message); }
+
+        formDiv.append(dateInput,startInput,endInput,addBtn);
+        card.appendChild(formDiv);
+    }
+
+    async function loadGroups(){
+        try{
+            const res=await fetch('http://localhost:3000/api/groups');
+            let data=await res.json();
+            if(user.role==='miembro') data=data.filter(g=>g.members.some(m=>m._id===user._id));
+            groupsContainer.innerHTML='';
+
+            for(const g of data){
+                const card=document.createElement('div'); card.className='group-card';
+                const title=document.createElement('h3'); title.textContent=g.name; card.appendChild(title);
+
+                if(user.role==='manager'){
+                    const delBtn=document.createElement('button'); delBtn.textContent='Eliminar Grupo';
+                    delBtn.addEventListener('click',()=>deleteGroup(g._id)); card.appendChild(delBtn);
+
+                    const availBtn=document.createElement('button'); availBtn.textContent='Ver disponibilidad';
+                    availBtn.className='availability-btn';
+                    availBtn.addEventListener('click',()=>viewAvailability(g._id));
+                    card.appendChild(availBtn);
+
+                    const acceptBtn=document.createElement('button'); acceptBtn.textContent='Aceptar horario común';
+                    acceptBtn.className='availability-btn';
+                    acceptBtn.addEventListener('click', async ()=>{
+                        const res = await fetch(`http://localhost:3000/api/groups/${g._id}/meeting`,{
+                            method:'POST',
+                            headers:{'Content-Type':'application/json'},
+                            body: JSON.stringify({ date:'2025-12-05', start:'10:00', end:'11:00', userId:user._id })
+                        });
+                        const data = await res.json();
+                        alert(data.message || 'Horario aceptado');
+                    });
+                    card.appendChild(acceptBtn);
+
+                } else if(user.role==='miembro'){
+                    await addAvailabilityMiniForm(card,g._id);
+
+                    const bellBtn=document.createElement('button'); bellBtn.textContent='🔔 Notificación';
+                    bellBtn.className='availability-btn';
+                    bellBtn.addEventListener('click', async ()=>{
+                        try{
+                            const res = await fetch(`http://localhost:3000/api/groups/${g._id}/notifications/${user._id}`);
+                            const data = await res.json();
+                            if(data.length>0){
+                                let msg = 'Notificaciones:\n';
+                                data.forEach(n=>msg+=`${n.message}\n`);
+                                alert(msg);
+                                await fetch(`http://localhost:3000/api/groups/${g._id}/notifications/${user._id}/seen`,{ method:'POST' });
+                            } else alert('Sin notificaciones');
+                        } catch(err){ alert('Error: '+err.message); }
+                    });
+                    card.appendChild(bellBtn);
+                }
+
+                const membersList=document.createElement('ul');
+                for(const m of g.members){
+                    const li=document.createElement('li');
+                    li.textContent=`${m.nombre} (${m.username}) - Rol: ${m.role} - ID: ${m._id}`;
+                    membersList.appendChild(li);
+                }
+                card.appendChild(membersList);
+
+                groupsContainer.appendChild(card);
+            }
+        } catch(err){ console.error(err); groupsContainer.textContent='Error cargando grupos'; }
+    }
+
+    loadGroups();
+});
+</script>
+</body>
+</html>

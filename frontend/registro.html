@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Registro</title>
+    <style>
+        * { box-sizing: border-box; margin:0; padding:0; font-family: Arial, sans-serif; }
+        body { display:flex; justify-content:center; align-items:center; height:100vh; background:#f0f2f5; }
+        .container { background:#fff; padding:40px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1); width:100%; max-width:400px; text-align:center; }
+        h1 { margin-bottom:20px; color:#333; }
+        input, select { width:100%; padding:12px; margin-bottom:15px; border:1px solid #ccc; border-radius:8px; font-size:16px; }
+        button { width:100%; padding:12px; background-color:#246671; border:none; border-radius:8px; color:white; font-size:16px; cursor:pointer; transition:0.3s; }
+        button:hover { background-color:#45a049; }
+        a { color:#4CAF50; text-decoration:none; }
+        a:hover { text-decoration:underline; }
+        p { margin-top:15px; font-size:14px; color:#555; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Registro de Usuario</h1>
+        <form id="registerForm">
+            <input type="text" id="username" placeholder="Username" required>
+            <input type="text" id="nombre" placeholder="Nombre" required>
+            <input type="email" id="email" placeholder="Email" required>
+            <input type="password" id="password" placeholder="Password" required>
+            <select id="role" required>
+                <option value="miembro">Miembro</option>
+                <option value="manager">Manager</option>
+            </select>
+            <button type="submit">Registrar</button>
+        </form>
+        <p>¿Ya tienes cuenta? <a href="login.html">Login</a></p>
+    </div>
+
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const nombre = document.getElementById('nombre').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+
+            try {
+                const res = await fetch('http://localhost:3000/api/auth/register', {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({ username, nombre, email, password, role })
+                });
+                const data = await res.json();
+                alert(data.message || data.error);
+                if(!data.error) window.location.href = 'login.html';
+            } catch(err) {
+                alert('Error de conexión: ' + err.message);
+                console.error(err);
+            }
+        });
+    </script>
+</body>
+</html>

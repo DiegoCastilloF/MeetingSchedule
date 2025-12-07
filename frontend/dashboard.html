@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin:0; padding:0; font-family: Arial, sans-serif; }
+        body { display:flex; justify-content:center; align-items:center; height:100vh; background:#f0f2f5; }
+        .container { background:#fff; padding:40px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1); width:100%; max-width:400px; text-align:center; }
+        h1 { margin-bottom:20px; color:#333; }
+        #userInfo { margin-bottom:25px; color:#555; font-size:16px; }
+        ul { list-style:none; display:flex; flex-direction:column; gap:12px; padding:0; }
+        ul li a { display:block; padding:12px; background-color:#4CAF50; color:white; text-decoration:none; border-radius:8px; transition:0.3s; }
+        ul li a:hover { background-color:#45a049; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Dashboard</h1>
+        <p id="userInfo"></p>
+        <ul>
+            <li><a href="grupos.html">Gestión de Grupos</a></li>
+            <li><a href="#" id="logoutBtn">Cerrar sesión</a></li>
+        </ul>
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if(!user) window.location.href = 'login.html';
+
+        //nombre, rol y ID
+        document.getElementById('userInfo').textContent = 
+            `Usuario: ${user.nombre} - Rol: ${user.role} - ID: ${user._id}`;
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+        });
+    </script>
+</body>
+</html>
